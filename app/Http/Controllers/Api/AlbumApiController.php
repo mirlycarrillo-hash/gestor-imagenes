@@ -3,47 +3,56 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Album;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 class AlbumApiController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
+    /** GET /api/albums */
     public function index()
     {
-        //
+        $albums = Auth::user()
+                      ->albums()
+                      ->withCount('photos')
+                      ->get();
+
+        return response()->json([
+            'data'  => $albums,
+            'total' => $albums->count(),
+        ]);
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
+    /** GET /api/albums/{album} */
+    public function show(Album $album)
+    {
+        abort_if($album->user_id !== Auth::id(), 403, 'No autorizado.');
+
+        $album->load('photos');
+
+        return response()->json(['data' => $album]);
+    }
+
+    /** POST /api/albums */
     public function store(Request $request)
     {
-        //
+        $request->validate([
+            'title'       => 'required|string|max:150',
+            'description' => 'nullable|string',
+        ]);
+
+        $album = Auth::user()->albums()->create(
+            $request->only('title', 'description')
+        );
+
+        return response()->json(['data' => $album], 201);
     }
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(string $id)
+    /** DELETE /api/albums/{album} */
+    public function destroy(Album $album)
     {
-        //
-    }
-
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, string $id)
-    {
-        //
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(string $id)
-    {
-        //
+        abort_if($album->user_id !== Auth::id(), 403);
+        $album->delete();
+        return response()->json(['message' => 'Álbum eliminado.']);
     }
 }

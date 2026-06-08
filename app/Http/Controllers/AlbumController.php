@@ -2,64 +2,62 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Controllers\Controller;
+use App\Models\Album;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Routing\Controllers\HasMiddleware;
 
-class AlbumController extends Controller
+class AlbumController extends Controller implements HasMiddleware
 {
-    /**
-     * Display a listing of the resource.
-     */
+    public static function middleware(): array
+    {
+        return [
+            'auth',
+        ];
+    }
+
     public function index()
     {
-        //
+        $albums = Auth::user()
+            ->albums()
+            ->withCount('photos')
+            ->latest()
+            ->get();
+
+        return view('albums.index', compact('albums'));
     }
 
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
+    public function show(Album $album)
     {
-        //
+        abort_if($album->user_id !== Auth::id(), 403);
+
+        $album->load('photos');
+
+        return view('albums.show', compact('album'));
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
     public function store(Request $request)
     {
-        //
+        $request->validate([
+            'title' => 'required|string|max:150',
+            'description' => 'nullable|string',
+        ]);
+
+        Auth::user()->albums()->create([
+            'title' => $request->title,
+            'description' => $request->description,
+        ]);
+
+        return redirect()->route('albums.index')
+            ->with('success', 'Álbum creado.');
     }
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(string $id)
+    public function destroy(Album $album)
     {
-        //
-    }
+        abort_if($album->user_id !== Auth::id(), 403);
 
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(string $id)
-    {
-        //
-    }
+        $album->delete();
 
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, string $id)
-    {
-        //
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(string $id)
-    {
-        //
+        return back()->with('success', 'Álbum eliminado.');
     }
 }
